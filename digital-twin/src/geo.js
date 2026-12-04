@@ -182,3 +182,25 @@ export function roundRect(w, h, r, cx = 0, cy = 0) {
   corners.forEach(([x, y, a0]) => { for (let i = 0; i <= 6; i++) { const a = a0 + i / 6 * Math.PI / 2; pts.push([cx + x + Math.cos(a) * r, cy + y + Math.sin(a) * r]); } });
   return pts;
 }
+
+/**
+ * Two-sided quilted web: grey honeycomb ticking on the upper face (back faces of
+ * the ribbon when the path runs +X) and white non-woven backing underneath.
+ */
+export function quiltRibbon(points, z0, z1, M, opts = {}) {
+  const white = ribbon(points, z0, z1, M.quiltWhite, opts);
+  const gray = new THREE.Mesh(white.geometry, M.quiltGray);
+  const g = new THREE.Group();
+  g.add(white, gray);
+  return g;
+}
+
+/** Signal tower light: stacked lens on a chrome stem. */
+export function towerLight(M, lensMat, x, y, z, h = 0.22) {
+  const g = new THREE.Group();
+  g.add(cylY(0.012, 0.12, M.chrome, x, y + 0.06, z, 12));
+  g.add(cylY(0.03, 0.02, M.darkGray, x, y + 0.125, z, 20));
+  g.add(cylY(0.026, h, lensMat, x, y + 0.135 + h / 2, z, 20));
+  g.add(cylY(0.03, 0.02, M.darkGray, x, y + 0.145 + h, z, 20));
+  return g;
+}

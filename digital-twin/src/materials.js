@@ -103,6 +103,82 @@ function quiltPattern(ctx, S, mode) {
   ctx.putImageData(img, 0, 0);
 }
 
+
+/* Elongated honeycomb quilting on grey ticking (cut panels in photos 0185-0188). */
+function quiltHex(ctx, S, mode) {
+  const bump = mode === 'bump';
+  ctx.fillStyle = bump ? '#5a5a5a' : '#8b8e92';
+  ctx.fillRect(0, 0, S, S);
+  const cols = 6, w = S / cols, h = w * 1.3; // 6 columns, cells elongated along the web
+  const rows = Math.round(S / (h * 0.75));
+  const hh = S / rows / 0.75; // re-fit so the tile wraps exactly
+  const hex = (cx, cy) => {
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = Math.PI / 6 + k * Math.PI / 3;
+      const x = cx + Math.cos(a) * w * 0.5 / Math.cos(Math.PI / 6);
+      const y = cy + Math.sin(a) * hh * 0.5;
+      k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+  };
+  for (let r = -1; r <= rows + 1; r++) {
+    for (let c = -1; c <= cols + 1; c++) {
+      const cx = (c + (r % 2 ? 0.5 : 0)) * w;
+      const cy = r * hh * 0.75;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * 0.55);
+      if (bump) { g.addColorStop(0, '#ffffff'); g.addColorStop(0.75, '#a8a8a8'); g.addColorStop(1, '#3c3c3c'); }
+      else { g.addColorStop(0, '#9fa2a6'); g.addColorStop(0.8, '#8a8d91'); g.addColorStop(1, '#6c6f73'); }
+      hex(cx, cy); ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = bump ? 5 : 2.2; ctx.strokeStyle = bump ? '#202020' : '#6a6d71'; ctx.stroke();
+      if (!bump) { ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(205,207,210,0.85)'; ctx.setLineDash([5, 3]); ctx.stroke(); ctx.setLineDash([]); }
+    }
+  }
+  // woven ticking texture
+  const R = rng(31);
+  const img = ctx.getImageData(0, 0, S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = (y * S + x) * 4;
+    const n = (R() - 0.5) * (bump ? 18 : 10) + (((x >> 1) + (y >> 1)) % 2 ? 3 : -3);
+    img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+/* Cutter HMI: "Auto cross quilting" page (blue/white button grid, pattern preview). */
+export function cutterScreenTexture() {
+  const [c, ctx] = canvas(512, 400);
+  ctx.fillStyle = '#e9eef6'; ctx.fillRect(0, 0, 512, 400);
+  ctx.fillStyle = '#cfd8e6'; ctx.fillRect(0, 0, 512, 26);
+  for (let i = 0; i < 12; i++) { ctx.fillStyle = '#e6d23a'; ctx.beginPath(); ctx.arc(180 + i * 16, 40, 5, 0, 6.3); ctx.fill(); }
+  ctx.fillStyle = '#1c3f8a'; ctx.font = 'bold 22px Arial'; ctx.fillText('Auto cross quilting', 160, 74);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(176, 90, 160, 120); ctx.strokeStyle = '#8899bb'; ctx.strokeRect(176, 90, 160, 120);
+  ctx.strokeStyle = '#7d8fb8'; ctx.lineWidth = 1.5;
+  for (let r = 0; r < 6; r++) { ctx.beginPath(); for (let x = 0; x <= 150; x += 3) { const y = 102 + r * 19 + Math.sin(x / 150 * Math.PI * 6) * 5; x ? ctx.lineTo(181 + x, y) : ctx.moveTo(181, y); } ctx.stroke(); }
+  const btn = (x, y, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(x, y, 46, 34, 8); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(x + 12, y + 12, 22, 10); };
+  for (let i = 0; i < 4; i++) { btn(14, 60 + i * 46, '#4b78c4'); btn(66, 60 + i * 46, '#4b78c4'); btn(392, 60 + i * 46, '#4b78c4'); btn(446, 60 + i * 46, '#4b78c4'); }
+  for (let i = 0; i < 2; i++) { btn(14, 260 + i * 46, '#3f6bb8'); btn(66, 260 + i * 46, '#3f6bb8'); btn(392, 260 + i * 46, '#57a86a'); btn(446, 260 + i * 46, '#57a86a'); }
+  ctx.fillStyle = '#1c3f8a'; ctx.font = '12px Arial';
+  for (let i = 0; i < 6; i++) { ctx.fillText(['Cross RPM', 'Feed RPM', 'Feed len', 'X shift', 'Cut speed', 'Count'][i], 150, 236 + i * 24); ctx.fillStyle = '#fff'; ctx.fillRect(230, 224 + i * 24, 40, 16); ctx.fillStyle = '#1c3f8a'; }
+  return tex(c);
+}
+
+/* Printed A4 sheets taped to the quilter console. */
+export function paperSign(lines) {
+  const [c, ctx] = canvas(300, 400);
+  ctx.fillStyle = '#f4f4f0'; ctx.fillRect(0, 0, 300, 400);
+  ctx.fillStyle = '#1d3557'; ctx.fillRect(18, 18, 70, 12);
+  ctx.fillStyle = '#111'; ctx.textAlign = 'center';
+  if (lines) {
+    lines.forEach((l, i) => { ctx.font = i < 3 ? 'bold 30px Arial' : '15px Arial'; ctx.fillText(l, 150, 120 + i * 44); });
+  } else {
+    ctx.font = 'bold 16px Arial'; ctx.fillText('Work Instruction', 150, 50);
+    ctx.fillStyle = '#9aa'; for (let i = 0; i < 4; i++) ctx.fillRect(20 + (i % 2) * 140, 70 + Math.floor(i / 2) * 80, 120, 66);
+    ctx.fillStyle = '#555'; for (let i = 0; i < 14; i++) ctx.fillRect(20, 240 + i * 11, 180 + (i * 37) % 80, 4);
+  }
+  return tex(c);
+}
+
 function blurCopy(src, px) {
   const [c, ctx] = canvas(src.width, src.height);
   ctx.filter = `blur(${px}px)`;
@@ -415,5 +491,35 @@ export function createMaterials(renderer) {
   M.ledTube = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.6 });
   M.threadCone = new THREE.MeshStandardMaterial({ color: 0xf6f6f3, roughness: 0.75, map: M.fibreTex });
   M.cardboard = new THREE.MeshStandardMaterial({ color: 0xb08a5c, roughness: 0.9 });
+
+  // --- Two-sided quilted web: grey honeycomb ticking (top) + white non-woven backing ---
+  const [hc, hctx] = canvas(S); quiltHex(hctx, S, 'color');
+  const [hb, hbctx] = canvas(S); quiltHex(hbctx, S, 'bump');
+  M.hexMap = tex(hc); M.hexBump = tex(blurCopy(hb, 3), { srgb: false });
+  M.quiltGray = new THREE.MeshPhysicalMaterial({
+    color: 0x8a8d91, map: M.hexMap, bumpMap: M.hexBump, bumpScale: 10, roughness: 0.9,
+    sheen: 0.6, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xbfc3c8), side: THREE.BackSide,
+  });
+  M.quiltWhite = M.quilted.clone(); M.quiltWhite.side = THREE.FrontSide;
+  M.quiltGrayDS = M.quiltGray.clone(); M.quiltGrayDS.side = THREE.DoubleSide;
+  M.ticking = new THREE.MeshPhysicalMaterial({ color: 0x6d7074, map: M.fibreTex, roughness: 0.85, sheen: 0.5, sheenColor: new THREE.Color(0x9aa0a6), side: THREE.DoubleSide });
+  M.creamRoll = new THREE.MeshPhysicalMaterial({ color: 0xeee6cf, map: M.fibreTex, bumpMap: M.batting.bumpMap, bumpScale: 2, roughness: 0.95, sheen: 1, sheenColor: new THREE.Color(0xfff8e6), side: THREE.DoubleSide });
+  M.creamEnd = new THREE.MeshStandardMaterial({ map: M.rollEnd.map, color: 0xf3ead2, roughness: 0.95 });
+
+  M.stackerOrange = new THREE.MeshPhysicalMaterial({ color: 0xe0644c, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3, roughnessMap: grime });
+  M.machineGray = new THREE.MeshPhysicalMaterial({ color: 0xbfc1c3, roughness: 0.45, metalness: 0.1, clearcoat: 0.3, roughnessMap: grime });
+  M.anthracite = new THREE.MeshPhysicalMaterial({ color: 0x5b5e62, roughness: 0.55, metalness: 0.2, clearcoat: 0.15 });
+  M.rubberRoll = new THREE.MeshStandardMaterial({ color: 0x18191a, roughness: 0.7, metalness: 0.0 });
+  M.brownRoll = new THREE.MeshStandardMaterial({ color: 0x6a3b2f, roughness: 0.6 });
+  M.knife = new THREE.MeshPhysicalMaterial({ color: 0xe2541f, roughness: 0.35, clearcoat: 0.6 });
+  M.blueHose = new THREE.MeshStandardMaterial({ color: 0x3d8fd6, roughness: 0.5 });
+  M.blueParts = new THREE.MeshStandardMaterial({ color: 0x2f5fb4, roughness: 0.45, metalness: 0.3 });
+  M.towerGreen = new THREE.MeshStandardMaterial({ color: 0x7dff8a, emissive: 0x38e050, emissiveIntensity: 1.4, transparent: true, opacity: 0.9 });
+  M.towerAmber = new THREE.MeshStandardMaterial({ color: 0xffc14a, emissive: 0xff9d1a, emissiveIntensity: 1.4, transparent: true, opacity: 0.9 });
+  M.cutterScreen = new THREE.MeshStandardMaterial({ map: cutterScreenTexture(), emissive: 0xffffff, roughness: 0.2 });
+  M.cutterScreen.emissiveMap = M.cutterScreen.map; M.cutterScreen.emissiveIntensity = 0.75;
+  M.signQuilt = new THREE.MeshStandardMaterial({ map: paperSign(['Auto Quilting', '&', 'Interlock #01']), roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
+  M.signWork = new THREE.MeshStandardMaterial({ map: paperSign(null), roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
+  M.perforated = new THREE.MeshStandardMaterial({ color: 0xe4e4e0, roughness: 0.5, metalness: 0.3 });
   return M;
 }

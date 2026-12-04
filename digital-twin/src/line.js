@@ -1,96 +1,105 @@
-// Inter-machine equipment: overhead transfer/festoon frame, quilted web path,
-// off-cut pile, and the factory floor.
+// Inter-machine equipment: overhead festoon frame across the aisle, quilted web path,
+// off-cut pile, factory floor and hall.
 import * as THREE from 'three';
-import { boxMM, sqTube, rodAB, cylZ, cylY, roller, ribbon } from './geo.js';
+import { boxMM, sqTube, rodAB, cylZ, cylY, cylX, roller, ribbon, quiltRibbon } from './geo.js';
 
-export const CUTTER_X = 5.0; // world X of the cutter's infeed
+export const CUTTER_X = 3.45; // world X of the cutter's infeed nose (aisle ≈ 1.9 m, ref04)
 
 export function buildTransfer(M, reg) {
   const root = new THREE.Group();
   const anim = { rollers: [] };
-  const PX = [1.15, 2.85, 4.55], ZL = -1.85, ZR = 1.85, H = 2.86, S = 0.06;
+  const XA = 1.22, XC = 2.95, ZL = -1.88, ZR = 1.88, H = 2.72;
 
   const frame = new THREE.Group();
-  PX.forEach(x => {
-    [ZL, ZR].forEach(z => {
-      frame.add(sqTube([x, 0, z], [x, H, z], S, M.frameWhite));
-      frame.add(boxMM(x - 0.08, 0, z - 0.08, x + 0.08, 0.012, z + 0.08, M.frameWhite, 0.003));
-      frame.add(cylY(0.006, 0.03, M.steel, x + 0.05, 0.02, z + 0.05, 8));
-      // diagonal knee brace
-      frame.add(sqTube([x, H - 0.4, z], [x + (x < 4 ? 0.35 : -0.35), H - 0.03, z], 0.04, M.frameWhite));
-    });
-    frame.add(sqTube([x, H, ZL], [x, H, ZR], S, M.frameWhite));
-    const rl = roller(M, { r: 0.05, len: ZR - ZL - 0.16, x, y: H + 0.09, z: 0 });
-    frame.add(rl); anim.rollers.push(rl);
-    [ZL + 0.06, ZR - 0.06].forEach(z => frame.add(boxMM(x - 0.07, H + 0.02, z - 0.015, x + 0.07, H + 0.16, z + 0.015, M.frameWhite, 0.006)));
+  // posts
+  [XA, XC].forEach(x => [ZL, ZR].forEach(z => {
+    frame.add(sqTube([x, 0, z], [x, H, z], 0.07, M.frameWhite));
+    frame.add(boxMM(x - 0.09, 0, z - 0.09, x + 0.09, 0.012, z + 0.09, M.frameWhite, 0.003));
+    frame.add(cylY(0.03, 0.02, M.darkGray, x, 0.02, z, 16));
+  }));
+  // white box beams along the aisle with LED strip underneath (ref03/ref04)
+  [ZL, ZR].forEach(z => {
+    frame.add(boxMM(XA - 0.25, H, z - 0.08, XC + 0.15, H + 0.2, z + 0.08, M.frameWhite, 0.02));
+    frame.add(boxMM(XA - 0.2, H - 0.012, z - 0.012, XC + 0.1, H, z + 0.012, M.ledTube, 0.002));
   });
-  [ZL, ZR].forEach(z => frame.add(sqTube([PX[0], H, z], [PX[2], H, z], S, M.frameWhite)));
-  // rails continuing to the cutter's top frame
-  [ZL + 0.25, ZR - 0.25].forEach(z => frame.add(sqTube([PX[2], H - 0.5, z], [CUTTER_X + 0.02, 2.0, z], 0.05, M.frameWhite)));
-  // LED batten under the frame (lit tube visible in photo 2)
-  frame.add(rodAB([PX[0] + 0.1, H - 0.08, 0], [PX[2] - 0.1, H - 0.08, 0], 0.018, M.ledTube, 16));
-  frame.add(sqTube([PX[0], H - 0.04, 0], [PX[2], H - 0.04, 0], 0.03, M.frameWhite));
-  [PX[0], PX[1], PX[2]].forEach(x => frame.add(sqTube([x, H - 0.04, ZL], [x, H - 0.04, ZR], 0.03, M.frameWhite)));
-  // electrical box & red cable on post (seen in photo 2)
-  frame.add(boxMM(PX[1] + 0.03, 1.2, ZL - 0.08, PX[1] + 0.2, 1.42, ZL + 0.06, M.frameWhite, 0.01));
+  // wide box beam across the aisle on the cutter side (the big white beam in ref04)
+  frame.add(boxMM(XC - 0.1, H, ZL - 0.08, XC + 0.15, H + 0.24, ZR + 0.08, M.frameWhite, 0.02));
+  frame.add(boxMM(XC - 0.05, H - 0.012, ZL, XC + 0.1, H, ZR, M.ledTube, 0.002));
+  frame.add(boxMM(XA - 0.08, H, ZL, XA + 0.08, H + 0.16, ZR, M.frameWhite, 0.015));
+  // aluminium rollers on round bearing plates
+  [[XA + 0.05, H + 0.32], [2.05, H + 0.36], [XC - 0.12, H + 0.32]].forEach(([x, y]) => {
+    const rl = roller(M, { r: 0.045, len: ZR - ZL - 0.2, x, y, shell: M.alu });
+    frame.add(rl); anim.rollers.push(rl);
+    [ZL + 0.03, ZR - 0.03].forEach(z => {
+      frame.add(cylZ(0.1, 0.012, M.frameWhite, x, y, z, 32));
+      frame.add(boxMM(x - 0.05, H + 0.2, z - 0.01, x + 0.05, y, z + 0.01, M.frameWhite, 0.004));
+    });
+  });
+  // low return frame with bottom roller in front of the cutter (ref03)
+  const LX0 = XC - 0.05, LX1 = CUTTER_X - 0.62, LH = 0.78;
+  [ZL + 0.2, ZR - 0.2].forEach(z => {
+    frame.add(sqTube([LX0, 0, z], [LX0, LH, z], 0.05, M.frameWhite));
+    frame.add(sqTube([LX1, 0, z], [LX1, LH, z], 0.05, M.frameWhite));
+    frame.add(sqTube([LX0, LH, z], [LX1, LH, z], 0.05, M.frameWhite));
+    frame.add(sqTube([LX0, 0.05, z], [LX1, 0.05, z], 0.05, M.frameWhite));
+    frame.add(boxMM(LX1 - 0.04, LH - 0.03, z - 0.05, LX1 + 0.06, LH + 0.07, z + 0.05, M.black, 0.01));
+  });
+  const lr = roller(M, { r: 0.05, len: ZR - ZL - 0.5, x: LX1, y: LH + 0.02, shell: M.frameWhite }); frame.add(lr); anim.rollers.push(lr);
+  // red air blow-gun & blue hose on the cutter-side post (ref03, ref04)
+  {
+    const x = XC + 0.05, z = ZL + 0.06;
+    frame.add(rodAB([x, 0.05, z], [x, 2.6, z], 0.008, M.blueHose, 8));
+    frame.add(rodAB([x + 0.02, 0.05, z], [x + 0.02, 2.6, z], 0.008, M.black, 8));
+    const gun = new THREE.Group();
+    gun.add(boxMM(0, 0, -0.015, 0.05, 0.12, 0.015, M.estop, 0.01));
+    gun.add(rodAB([0.02, 0.1, 0], [0.2, 0.13, 0], 0.008, M.estop, 10));
+    gun.position.set(x + 0.04, 0.95, z); frame.add(gun);
+  }
   root.add(frame);
-  reg(frame, 'Overhead Transfer & Festoon Frame', 'Square-tube portal frames carrying idler rollers at 2.9 m. The quilted web is lifted over the aisle, forms a hanging festoon loop as a buffer between quilting and cutting, then runs down into the HY-FQ-2.');
+  reg(frame, 'Overhead Festoon Frame', 'White square-post frame bridging the aisle between quilter and cutter: box beams with LED light strips, aluminium idlers on round bearing plates, and a low return frame that guides the web up onto the cutter table.');
 
-  // quilted web path from quilter output to cutter gantry
-  const web = ribbon([
-    [0.62, 1.36], [0.82, 1.72], [1.0, 2.45], [1.1, 2.93], [1.25, 2.97],
-    [1.45, 2.55], [1.58, 1.7], [1.78, 1.12], [2.1, 0.98], [2.42, 1.15], [2.62, 1.75], [2.76, 2.6], [2.86, 2.98],
-    [3.3, 2.95], [3.7, 2.9], [4.1, 2.94], [4.55, 2.98], [4.72, 2.8], [4.9, 2.35], [4.98, 2.1], [5.06, 2.06], [5.17, 1.92],
-    [5.2, 1.55], [5.22, 1.05], [5.32, 0.885], [5.7, 0.875], [6.08, 0.875],
-  ], -1.45, 1.45, M.quilted, { seg: 420, zSeg: 70, tile: 0.75, wave: 0.035, waveFreq: 5 });
+  // quilted web: up over the black take-off rollers, across the aisle, down into the festoon,
+  // round the low roller and over the cutter nose onto the table
+  const T = 0.96 + 0.005;
+  const web = quiltRibbon([
+    [0.45, 1.278], [0.68, 1.33], [0.84, 1.55], [0.93, 1.85], [0.92, 2.05], [0.82, 2.17], [0.7, 2.27], [0.85, 2.55],
+    [XA + 0.05, H + 0.37], [1.65, H + 0.36], [2.05, H + 0.41], [2.45, H + 0.36], [XC - 0.12, H + 0.37],
+    [XC - 0.02, H + 0.1], [XC - 0.02, 2.0], [XC + 0.02, 1.3], [LX1 - 0.1, LH - 0.05], [LX1, LH - 0.035],
+    [LX1 + 0.1, LH + 0.02], [CUTTER_X - 0.28, T - 0.12], [CUTTER_X - 0.11, T - 0.02], [CUTTER_X + 0.05, T + 0.01],
+    [CUTTER_X + 0.5, T + 0.02], [CUTTER_X + 1.17, T + 0.005],
+  ], -1.45, 1.45, M, { seg: 460, zSeg: 70, tile: 0.7, wave: 0.03, waveFreq: 5 });
   root.add(web);
-  reg(web, 'Quilted Panel Web', 'Continuous quilted ticking (top fabric + batting + backing stitched together) travelling from the quilting machine, through the overhead festoon buffer, into the cutter.');
+  reg(web, 'Quilted Panel Web', 'Continuous quilted web: grey honeycomb-stitched ticking on top, white non-woven backing underneath. It runs from the quilting machine over the festoon frame into the cutter.');
 
   return { root, anim };
 }
 
-/** Pile of quilted off-cuts beside the cutter (present in all three photos). */
+/** Pile of quilted selvedge off-cuts beside the cutter (ref03, ref06, photo3). */
 export function buildPile(M, reg) {
   const g = new THREE.Group();
   let s = 99; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const cx = 6.55, cz = 2.3;
-  for (let i = 0; i < 40; i++) {
+  const cx = CUTTER_X + 2.4, cz = -2.75;
+  for (let i = 0; i < 46; i++) {
     const pts = [];
-    const n = 6 + Math.floor(R() * 4);
-    let x = (R() - 0.5) * 0.9, y = 0.02;
-    const maxH = 1.05 * (1 - Math.min(1, Math.abs(x) / 0.7));
+    const n = 6 + Math.floor(R() * 5);
+    let x = (R() - 0.5) * 1.2, y = 0.02;
+    const maxH = 0.75 * (1 - Math.min(1, Math.abs(x) / 0.8));
     for (let k = 0; k < n; k++) {
       pts.push([x, y]);
-      x += (R() - 0.3) * 0.28;
-      y = Math.max(0.02, Math.min(0.08 + maxH, y + (R() - 0.45) * 0.35));
+      x += (R() - 0.3) * 0.3;
+      y = Math.max(0.02, Math.min(0.06 + maxH, y + (R() - 0.45) * 0.3));
     }
-    const w = 0.22 + R() * 0.25;
-    const strip = ribbon(pts, -w / 2, w / 2, M.quilted, { seg: 60, zSeg: 10, tile: 0.5, wave: 0.04, waveFreq: 2 });
+    const w = 0.12 + R() * 0.16;
+    const strip = quiltRibbon(pts, -w / 2, w / 2, M, { seg: 60, zSeg: 6, tile: 0.5, wave: 0.03, waveFreq: 2 });
     const holder = new THREE.Group();
     holder.add(strip);
-    holder.rotation.set((R() - 0.5) * 0.5, R() * Math.PI * 2, (R() - 0.5) * 0.3);
-    const rr = Math.sqrt(R()) * 0.6;
-    const a = R() * Math.PI * 2;
-    holder.position.set(cx + Math.cos(a) * rr * 0.8, 0, cz + Math.sin(a) * rr);
+    holder.rotation.set((R() - 0.5) * 0.6, R() * Math.PI * 2, (R() - 0.5) * 0.3);
+    const rr = Math.sqrt(R()) * 0.7, a = R() * Math.PI * 2;
+    holder.position.set(cx + Math.cos(a) * rr, 0, cz + Math.sin(a) * rr * 0.7);
     g.add(holder);
   }
-  // a couple of fat folded bundles to give the mound volume
-  for (let i = 0; i < 9; i++) {
-    const geo = new THREE.SphereGeometry(0.3 + R() * 0.16, 40, 24);
-    const p = geo.attributes.position;
-    for (let k = 0; k < p.count; k++) {
-      const vx = p.getX(k), vy = p.getY(k), vz = p.getZ(k);
-      const n = 1 + 0.18 * Math.sin(vx * 17 + i) * Math.sin(vz * 13) + 0.1 * Math.sin(vy * 23 + vx * 9);
-      p.setXYZ(k, vx * n * 1.2, Math.max(-0.05, vy * n * 0.8), vz * n);
-    }
-    geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, M.quilted);
-    const rr2 = R(); m.position.set(cx + (R() - 0.5) * 0.8 * (1 - rr2 * 0.5), 0.12 + rr2 * 0.5, cz + (R() - 0.5) * 1.0 * (1 - rr2 * 0.5));
-    m.rotation.y = R() * 3;
-    g.add(m);
-  }
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  reg(g, 'Quilted Off-cut Pile', 'Trimmed selvedge and start-up off-cuts collected beside the cutter for recycling.');
+  reg(g, 'Selvedge Off-cut Pile', 'Trimmed selvedge strips (grey ticking with white backing) from the edging head, collected beside the cutter for recycling.');
   return g;
 }
 

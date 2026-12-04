@@ -156,9 +156,15 @@ function setView(name, instant = false) {
 // Camera stations reconstructed from the three reference photographs
 // (phone ultra-wide lens ≈ 78° vertical FOV at 4:3).
 const PHOTO_VIEWS = {
-  photo1: { pos: [-5.5, 1.45, -3.3], target: [-0.3, 1.05, 1.1], fov: 68, img: 'reference/photo1.jpg' },
-  photo2: { pos: [1.3, 1.6, 4.6], target: [5.0, 1.15, 0.2], fov: 74, img: 'reference/photo2.jpg' },
-  photo3: { pos: [8.7, 1.4, 3.9], target: [5.0, 1.0, 0.9], fov: 70, img: 'reference/photo3.jpg' },
+  photo1: { pos: [-7.0, 1.55, 1.2], target: [-1.2, 1.25, -0.7], fov: 76, img: 'reference/ref01.jpg' },
+  photo2: { pos: [-3.7, 1.55, -1.9], target: [-0.4, 1.3, -1.1], fov: 70, img: 'reference/ref02.jpg' },
+  photo3: { pos: [1.6, 1.55, -3.4], target: [3.7, 1.1, -0.6], fov: 72, img: 'reference/ref03.jpg' },
+  photo4: { pos: [2.1, 1.55, -3.9], target: [2.1, 1.5, 1.5], fov: 78, img: 'reference/ref04.jpg' },
+  photo5: { pos: [2.3, 1.55, -2.3], target: [3.6, 1.25, -0.9], fov: 70, img: 'reference/ref05.jpg' },
+  photo6: { pos: [5.6, 1.45, -3.6], target: [7.3, 1.0, 0.4], fov: 74, img: 'reference/ref06.jpg' },
+  photo7: { pos: [7.4, 1.45, -3.3], target: [9.0, 1.1, 0.0], fov: 74, img: 'reference/ref07.jpg' },
+  photo8: { pos: [3.6, 1.75, -0.9], target: [4.5, 1.15, 0.6], fov: 68, img: 'reference/ref08.jpg' },
+  photo9: { pos: [1.75, 1.3, 0.5], target: [0.3, 1.25, -1.3], fov: 72, img: 'reference/ref09.jpg' },
 };
 function setPhotoView(key) {
   const v = PHOTO_VIEWS[key];
@@ -330,9 +336,16 @@ function tick() {
     const web = 0.12; // m/s surface speed
     allRollers.forEach(r => { const s = r.userData.spin; if (s) s.rotation.z -= dt * web / (r.userData.spinR || 0.05); });
     quilter.anim.needles.forEach(n => { n.obj.position.y = -0.012 * (0.5 + 0.5 * Math.sin(t * 14 + n.phase)); });
-    const [a, b] = cutter.anim.carriageRange;
-    cutter.anim.carriage.position.z = a + (b - a) * (0.5 - 0.5 * Math.cos(t * 0.45));
-    if (cutter.anim.belt) cutter.anim.belt.offset.x -= dt * web * 12 / 4.5;
+    // cross-cut heads traverse the web in opposite directions, then return
+    const k = 0.5 - 0.5 * Math.cos(t * 0.5);
+    cutter.anim.heads[0].obj.position.z = -1.15 + k * 1.0;
+    cutter.anim.heads[1].obj.position.z = 1.15 - k * 1.0;
+    if (cutter.anim.belt) cutter.anim.belt.offset.x -= dt * web * 8 / 2.7;
+    if (cutter.anim.gripper) {
+      const g = cutter.anim.gripper, b0 = cutter.anim.gripperBase, p = (t * 0.25) % 1;
+      g.position.x = b0.x + 1.1 * Math.sin(Math.PI * p);
+      g.position.y = b0.y - 0.35 * Math.max(0, Math.sin(Math.PI * 2 * p));
+    }
   }
   controls.update();
   if (useAO) composer.render(); else renderer.render(scene, camera);
