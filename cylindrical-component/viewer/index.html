@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cylindrical Component 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain engineering inspection sheet, calm and exact.
+   IDEA: a supplier's part-inspection card with the part on the bench.
+   PICTURE: the live 3D part, large, turnable, with a true section cut.
+   COLOUR and TYPE: white, ink #101418, slate, one yellow slab for the TBC warning. Manrope.
+   LAYOUT: viewer first and largest, dimension card beside it, stacks below 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e8ecef);--mut:light-dark(#5a6570,#9aa6b0);--line:light-dark(#dde2e6,#2a323a);--stage:light-dark(#eceef0,#1a2026);--y:#ffd84a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1320px;margin:0 auto}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.08;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 18px;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px;align-items:start}
+.stage{position:relative;background:var(--stage);border-radius:10px;height:min(72vh,640px);min-height:380px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;touch-action:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
+.hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mut);pointer-events:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:600 15px Manrope,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.warn{background:var(--y);color:#101418;padding:14px 16px;border-radius:8px;font-weight:600;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.c{font-weight:700;width:2.2em}
+tr.hl td{background:light-dark(#fff6cf,#3a3317)}
+h2{font-size:19px;margin:26px 0 8px}
+ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
+.small{font-size:13px;color:var(--mut)}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.stage{height:60vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Mechanical Cylindrical Component: 3D model</h1>
+  <p class="sub">Preliminary model for supplier review, rebuilt from photographs. Drag to turn, scroll or pinch to zoom. Click a dimension row to highlight that feature.</p>
+  <div class="grid">
+    <div>
+      <div class="stage" id="stage"><div class="load" id="load">Loading 3D model…</div><div class="hint">Drag: rotate · Scroll: zoom · Right-drag: pan</div></div>
+      <div class="bar" id="bar">
+        <button data-v="iso" aria-pressed="true">3/4 view</button>
+        <button data-v="front">Front</button>
+        <button data-v="stud">Stud end</button>
+        <button data-v="flange">Flange end</button>
+        <button id="sec" aria-pressed="false">Section cut</button>
+        <button id="spin" aria-pressed="false">Spin</button>
+      </div>
+    </div>
+    <div>
+      <div class="warn">All dimensions are estimates from photos (no scale). They are to be confirmed (TBC) by measuring the sample before manufacture.</div>
+      <table id="dims"><thead><tr><th>Code</th><th>Feature</th><th style="text-align:right">Est. mm</th></tr></thead><tbody></tbody></table>
+      <p class="small">Thread on the stud: specification, pitch and length TBC. Material, finish and tolerances: TBC.</p>
+    </div>
+  </div>
+  <h2>Observed on the sample, for the supplier to confirm</h2>
+  <ul>
+    <li>Joint lines and deposits where neck meets flange and shoulder, where the shoulder meets the body and at the stud base: the part may be welded or bonded, not one piece.</li>
+    <li>The shoulder and the top flange look the same diameter.</li>
+    <li>A burr or thin lip on the body edge on the shoulder side.</li>
+    <li>An unthreaded section on the stud next to the body.</li>
+  </ul>
+  <p class="small">Model shown here uses the same profile as the STEP file and the PDF drawing (Rev 00, 2026-12-04). The thread is drawn for appearance only.</p>
+</div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './lib/OrbitControls.js';
+import { RoomEnvironment } from './lib/RoomEnvironment.js';
+{
+const G = {"profile":[[0,-11],[4.5,-11],[5.5,-10],[5.5,0],[24,0],[25,1],[25,24],[24.5,24.5],[17.75,24.5],[17.75,32.5],[17.25,33],[11.25,33],[11.25,46.5],[17.25,46.5],[17.75,47],[17.75,53],[16.75,54],[0,54]],"J":11,"cTip":1,"pitch":1.75,"plain":2};
+// [code, feature, value, z0, z1, radius] – z range used to highlight the feature
+const D = [
+  ['A','Main body diameter','50',0,24.5,25.05],['B','Main body height','24.5',0,24.5,25.05],
+  ['C','Shoulder diameter','35.5',24.5,33,17.8],['D','Shoulder height','8.5',24.5,33,17.8],
+  ['E','Neck diameter','22.5',33,46.5,11.3],['F','Neck height','13.5',33,46.5,11.3],
+  ['G','Top flange diameter','35.5',46.5,54,17.8],['H','Top flange thickness','7.5',46.5,54,17.8],
+  ['J','Stud diameter (thread TBC)','11',-11,0,5.55],['K','Stud length','11',-11,0,5.55],
+  ['OA','Overall length','65',-11,54,0]];
+const tb = document.querySelector('#dims tbody');
+tb.innerHTML = D.map((d,i)=>`<tr data-i="${i}" tabindex="0" style="cursor:pointer"><td class="c">${d[0]}</td><td>${d[1]}</td><td class="n">(${d[2]})</td></tr>`).join('');
+
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.85;
+renderer.localClippingEnabled = true;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture;
+const cam = new THREE.PerspectiveCamera(22, 1, 1, 2000);
+const ctl = new OrbitControls(cam, renderer.domElement);
+ctl.enableDamping = true; ctl.target.set(0,0,0);
+
+const clip = new THREE.Plane(new THREE.Vector3(0,0,-1), 0);
+const clips = [];
+const mat = (r=0.3)=>new THREE.MeshPhysicalMaterial({color:0xc8ccd0,metalness:1,roughness:r,side:THREE.DoubleSide,clippingPlanes:clips});
+const part = new THREE.Group();
+const P = G.profile, J = G.J/2, zTip = P[0][1];
+for (let i=0;i<P.length-1;i++){
+  const a=P[i], b=P[i+1];
+  if (i===1||i===2) continue; // stud side replaced by thread mesh
+  const g = new THREE.LatheGeometry([new THREE.Vector2(a[0],a[1]),new THREE.Vector2(b[0],b[1])],200);
+  part.add(new THREE.Mesh(g, mat(a[1]===b[1]?0.24:0.3)));
+}
+{ // helical thread, visual only
+  const p=G.pitch, dep=0.55*p, nT=160, nZ=420, pos=[], idx=[];
+  const fr=x=>x-Math.floor(x), pr=f=>{const t=Math.abs(f-.5)*2;return t>.85?0:t<.15?1:1-(t-.15)/.7};
+  for(let j=0;j<=nZ;j++){const z=zTip-zTip*j/nZ;for(let i=0;i<=nT;i++){const th=2*Math.PI*i/nT;
+    let r=J-dep*pr(fr((z-p*th/(2*Math.PI))/p)); if(z>-G.plain) r=J-dep*0.55; r=Math.min(r,(J-G.cTip)+(z-zTip));
+    pos.push(r*Math.cos(th),z,-r*Math.sin(th));}}
+  for(let j=0;j<nZ;j++)for(let i=0;i<nT;i++){const a=j*(nT+1)+i,b=a+1,c=a+nT+1,d=c+1;idx.push(a,b,c,b,d,c);}
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals();
+  part.add(new THREE.Mesh(g, mat(0.34)));
+}
+// section cap: the profile mirrored, lying in the cut plane
+const shp = new THREE.Shape(); P.forEach(([r,z],i)=>i?shp.lineTo(r,z):shp.moveTo(r,z)); [...P].reverse().forEach(([r,z])=>shp.lineTo(-r,z));
+const cap = new THREE.Mesh(new THREE.ShapeGeometry(shp), new THREE.MeshBasicMaterial({color:0xffd84a,side:THREE.DoubleSide}));
+cap.visible=false; part.add(cap);
+// highlight band
+const hl = new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,96,1,true), new THREE.MeshBasicMaterial({color:0xffd84a,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false}));
+hl.visible=false; part.add(hl);
+part.rotation.x = Math.PI; part.position.y = 21.5; // stud up, centred
+scene.add(part);
+document.getElementById('load').remove();
+
+const V={cut:[.75,.45,1],iso:[1,.8,1.3],front:[0,.08,1],stud:[.001,1,.002],flange:[.001,-1,.002]};
+function go(v){const d=new THREE.Vector3(...V[v]).normalize();cam.position.copy(d.multiplyScalar(260));ctl.target.set(0,0,0);ctl.update();
+  document.querySelectorAll('#bar [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));}
+document.querySelectorAll('#bar [data-v]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.v)));
+const sec=document.getElementById('sec'), spin=document.getElementById('spin');
+sec.addEventListener('click',()=>{const on=sec.getAttribute('aria-pressed')!=='true';sec.setAttribute('aria-pressed',on);
+  clips.length=0; if(on) clips.push(clip); cap.visible=on; part.traverse(o=>{if(o.material)o.material.needsUpdate=true}); go(on?'cut':'iso');});
+spin.addEventListener('click',()=>{const on=spin.getAttribute('aria-pressed')!=='true';spin.setAttribute('aria-pressed',on);ctl.autoRotate=on;});
+function pick(i){const d=D[i];tb.querySelectorAll('tr').forEach(t=>t.classList.toggle('hl',+t.dataset.i===i));
+  if(!d[5]){hl.visible=false;return;} hl.scale.set(d[5],d[4]-d[3],d[5]); hl.position.y=(d[3]+d[4])/2; hl.visible=true;}
+tb.addEventListener('click',e=>{const t=e.target.closest('tr');if(t)pick(+t.dataset.i)});
+tb.addEventListener('keydown',e=>{if(e.key==='Enter'){const t=e.target.closest('tr');if(t)pick(+t.dataset.i)}});
+function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+const ro=new ResizeObserver(size); ro.observe(stage); size();
+function bgc(){scene.background=new THREE.Color(getComputedStyle(stage).backgroundColor);}
+bgc(); new MutationObserver(bgc).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',bgc);
+go('iso');
+renderer.setAnimationLoop(()=>{ctl.update();renderer.render(scene,cam);});
+window.__ok=true;
+}
+</script>
+</body>
+</html>
