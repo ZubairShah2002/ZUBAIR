@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Component render</title>
+<style>html,body{margin:0;background:#eceef0;overflow:hidden}</style>
+<script type="importmap">
+{"imports":{"three":"./node_modules/three/build/three.module.js",
+            "three/addons/":"./node_modules/three/examples/jsm/"}}
+</script>
+</head>
+<body>
+<script type="module">
+// Photoreal-ish render of the component, built from the SAME profile as the CAD model
+// (geometry.json is exported from cad/params.py). Thread is a visual helix only.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const q = new URLSearchParams(location.search);
+const W = +q.get('w') || 2400, H = +q.get('h') || 1800;
+const view = q.get('view') || 'iso_stud_up';
+const geo = await (await fetch('./geometry.json')).json();
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.82;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeceef0);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+scene.environmentIntensity = 1.0;
+
+// --- turning-mark texture (fine concentric / circumferential lines) -------------------
+function stripeTexture(seed) {
+  const c = document.createElement('canvas'); c.width = 8; c.height = 1024;
+  const g = c.getContext('2d');
+  let s = seed;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let y = 0; y < 1024; y++) {
+    const v = 150 + Math.floor(55 * rnd() + 30 * Math.sin(y * 0.9));
+    g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, y, 8, 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function metal(len, seed, base = 0.30) {
+  const tex = stripeTexture(seed);
+  tex.repeat.set(1, Math.max(1, len / 6));
+  return new THREE.MeshPhysicalMaterial({
+    color: 0xc8ccd0, metalness: 1.0, roughness: base, roughnessMap: tex,
+    anisotropy: 0.55, anisotropyRotation: Math.PI / 2,
+    clearcoat: 0.0, envMapIntensity: 1.0,
+  });
+}
+
+const part = new THREE.Group();
+// lathe each profile segment separately -> crisp machined edges
+const P = geo.profile.map(([r, z]) => [r, z]);
+const zTip = geo.z.stud_tip, J = geo.J / 2, cTip = geo.c_tip;
+P.forEach((p, i) => {
+  if (i === P.length - 1) return;
+  const a = p, b = P[i + 1];
+  // the stud side surface (tip chamfer + cylinder) is replaced by the helical thread mesh
+  if (Math.abs(a[0] - J + cTip) < 1e-6 && Math.abs(a[1] - zTip) < 1e-6) return;
+  if (Math.abs(a[0] - J) < 1e-6 && a[1] < 0 && b[1] <= 0 && Math.abs(b[0] - J) < 1e-6) return;
+  const pts = [new THREE.Vector2(a[0], a[1]), new THREE.Vector2(b[0], b[1])];
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const g = new THREE.LatheGeometry(pts, 360);
+  g.computeTangents?.();
+  const m = new THREE.Mesh(g, metal(len, 1000 + i * 77, Math.abs(a[1] - b[1]) < 1e-6 ? 0.24 : 0.30));
+  m.castShadow = m.receiveShadow = true;
+  part.add(m);
+});
+
+// helical thread (visual only, pitch not a specification)
+{
+  const pitch = geo.pitch, depth = 0.6134 * pitch * 0.9, plain = geo.plain;
+  const nT = 360, nZ = 900;
+  const pos = [], idx = [], uv = [];
+  const frac = x => x - Math.floor(x);
+  const prof = f => { // trapezoidal thread profile 0..1 -> 0 (crest) .. 1 (root)
+    const t = Math.abs(f - 0.5) * 2; // 0 at middle (root), 1 at edges (crest)
+    if (t > 0.85) return 0; if (t < 0.15) return 1; return 1 - (t - 0.15) / 0.7;
+  };
+  for (let j = 0; j <= nZ; j++) {
+    const z = zTip + (0 - zTip) * j / nZ;
+    for (let i = 0; i <= nT; i++) {
+      const th = 2 * Math.PI * i / nT;
+      let r = J - depth * prof(frac((z - pitch * th / (2 * Math.PI)) / pitch));
+      if (z > -plain) r = Math.min(J - depth * 0.55, J); // plain run-out at root
+      r = Math.min(r, (J - cTip) + (z - zTip));           // lead-in chamfer
+      pos.push(r * Math.cos(th), z, -r * Math.sin(th));
+      uv.push(i / nT, j / nZ);
+    }
+  }
+  for (let j = 0; j < nZ; j++) for (let i = 0; i < nT; i++) {
+    const a = j * (nT + 1) + i, b = a + 1, c = a + nT + 1, d = c + 1;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: 0xc9ccd0, metalness: 1, roughness: 0.34 }));
+  m.castShadow = true; part.add(m);
+}
+
+// orientation: lathe axis is +Y (= model +Z, flange up)
+const zMin = geo.z.stud_tip, zMax = geo.z.flange_top;
+let ground = null;
+const holder = new THREE.Group(); holder.add(part); scene.add(holder);
+const studUp = view.includes('stud_up') || view === 'front' || view === 'stud_end';
+if (studUp) { part.rotation.x = Math.PI; part.position.y = zMax; } // rests on flange end face
+else { part.position.y = -zMin; }
+
+const box = new THREE.Box3().setFromObject(holder);
+const ctr = box.getCenter(new THREE.Vector3());
+const height = box.max.y - box.min.y;
+
+if (view !== 'stud_end') {
+  ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.ShadowMaterial({ opacity: 0.16 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = box.min.y; ground.receiveShadow = true;
+  scene.add(ground);
+}
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(60, 160, 90); sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 8;
+Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 500 });
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-120, 60, -40); scene.add(fill);
+
+const cam = new THREE.PerspectiveCamera(18, W / H, 1, 3000);
+const views = {
+  iso_stud_up:   [1, 0.85, 1.25],
+  front:         [0, 0.12, 1],
+  iso_flange_up: [1.1, 0.75, 1.0],
+  side_flange_up:[1, 0.05, 0.25],
+  stud_end:      [0.35, 1, 0.5],
+};
+const dir = new THREE.Vector3(...(views[view] || views.iso_stud_up)).normalize();
+const dist = height * 4.6;
+cam.position.copy(ctr).addScaledVector(dir, dist);
+cam.lookAt(ctr);
+renderer.render(scene, cam);
+window.__done = true;
+</script>
+</body>
+</html>
